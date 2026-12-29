@@ -1,0 +1,63 @@
+{% extends "budget/base.html" %}
+{% load budget_extras %}
+{% block titre %}Réalisé {{ ar }}{% endblock %}
+{% block style %}
+.tableur{padding:0;overflow:hidden;margin-bottom:22px}
+.tableur .entete{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--trait)}
+.tableur .entete h3{margin:0;font-size:15px;color:var(--nuit)}
+.aide{font-size:12.5px;color:var(--gris)}
+.xl tr.lien{cursor:pointer}
+.xl tr.lien:hover td{background:#fbfaf9}
+.xl td a{color:var(--nuit);font-weight:600;text-decoration:none}
+{% endblock %}
+{% block contenu %}
+<div class="tete">
+  <div><div class="surtitre">Responsable administratif et financier</div><h1>Réalisé {{ ar }} des délégations</h1>
+    <p class="sous">Budget voté, engagé et facturé, délégation par délégation. Mis à jour dès qu'une délégation saisit une facture.</p></div>
+</div>
+
+<div class="kpis">
+  <div class="carte kpi"><div class="lib"><i class="i-nuit">€</i>Budget dépenses</div><div class="val">{{ t.budget_vote|euros }}</div><div class="mini">toutes délégations</div></div>
+  <div class="carte kpi"><div class="lib"><i class="i-ambre">⏳</i>Engagé</div><div class="val">{{ t.engage|euros }}</div><div class="mini">commandé, pas facturé</div></div>
+  <div class="carte kpi"><div class="lib"><i class="i-vert">✓</i>Facturé</div><div class="val">{{ t.facture|euros }}</div><div class="mini">factures reçues</div></div>
+  <div class="carte kpi"><div class="lib"><i class="i-bleu">=</i>Reste</div><div class="val">{{ t.reste|euros }}</div>
+    <div class="jauge" style="margin-top:8px"><div class="barre"><span class="{% if t.pct > 100 %}r{% elif t.pct > 90 %}o{% endif %}" data-largeur="{% if t.pct > 100 %}100{% else %}{{ t.pct }}{% endif %}"></span></div><b>{{ t.pct }} %</b></div></div>
+</div>
+
+<div class="carte tableur">
+  <div class="entete"><h3>Dépenses {{ ar }} par délégation</h3><span class="aide">cliquer sur une ligne pour le détail poste par poste</span></div>
+  <table class="xl">
+    <thead><tr><th class="num"></th><th>Délégation</th><th class="n">Budget</th><th class="n">Engagé</th><th class="n">Facturé</th><th class="n">Reste</th><th style="width:170px">Consommé</th></tr></thead>
+    <tbody>
+    {% for x in lignes %}
+      <tr class="lien" {% if x.prev %}data-href="{% url 'raf_detail' x.prev.pk %}?vue=realise"{% endif %}>
+        <td class="num">{{ forloop.counter }}</td>
+        <td>{% if x.prev %}<a href="{% url 'raf_detail' x.prev.pk %}?vue=realise">{{ x.delegation.nom }}</a>{% else %}{{ x.delegation.nom }}{% endif %}</td>
+        <td class="n">{{ x.budget_vote|euros }}</td>
+        <td class="n" style="color:var(--ambre)">{{ x.engage|euros }}</td>
+        <td class="n">{{ x.facture|euros }}</td>
+        <td class="n cle" style="{% if x.reste < 0 %}color:var(--rouge){% endif %}">{{ x.reste|euros }}</td>
+        <td><div class="jauge"><div class="barre"><span class="{% if x.pct > 100 %}r{% elif x.pct > 90 %}o{% endif %}" data-largeur="{% if x.pct > 100 %}100{% else %}{{ x.pct }}{% endif %}"></span></div><b>{{ x.pct }} %</b></div></td>
+      </tr>
+    {% endfor %}
+      <tr class="tot"><td class="num"></td><td>Total</td><td class="n">{{ t.budget_vote|euros }}</td><td class="n">{{ t.engage|euros }}</td><td class="n">{{ t.facture|euros }}</td><td class="n cle">{{ t.reste|euros }}</td><td></td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="carte tableur">
+  <div class="entete"><h3>Dernières factures et engagements saisis</h3></div>
+  <table class="xl">
+    <thead><tr><th class="num"></th><th style="width:100px">Date</th><th style="width:150px">Délégation</th><th style="width:100px">Compte</th><th>Libellé</th><th class="n">Montant</th><th style="width:100px">Nature</th></tr></thead>
+    <tbody>
+    {% for m in derniers %}
+      <tr><td class="num">{{ forloop.counter }}</td><td>{{ m.date|date:"d/m/Y" }}</td><td>{{ m.ligne.budget.delegation.nom }}</td><td style="color:var(--gris)">{{ m.ligne.poste.compte }}</td>
+        <td>{{ m.libelle }}{% if m.fournisseur %} <span style="color:var(--gris)">· {{ m.fournisseur }}</span>{% endif %}</td><td class="n">{{ m.montant|euros }}</td><td><span class="nat {{ m.nature }}">{{ m.get_nature_display }}</span></td></tr>
+    {% empty %}<tr><td colspan="7" style="text-align:center;color:var(--gris)">Rien pour l'instant.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
+{% block script %}
+<script>document.querySelectorAll('tr[data-href]').forEach(r => r.addEventListener('click', () => location.href = r.dataset.href));</script>
+{% endblock %}

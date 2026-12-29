@@ -1,0 +1,121 @@
+{% extends "budget/base.html" %}
+{% load budget_extras %}
+{% block titre %}Mon budget {{ annee }}{% endblock %}
+{% block style %}
+.ligne-tete{display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap}
+.anneau{position:relative;width:64px;height:64px;flex:none}
+.anneau svg{transform:rotate(-90deg)}
+.anneau .fond{stroke:#f4f2ef}
+.anneau .arc{stroke:url(#grad);stroke-linecap:round;transition:stroke-dashoffset 1.3s cubic-bezier(.2,.8,.2,1)}
+.anneau b{position:absolute;inset:0;display:grid;place-items:center;font-size:14px;color:var(--nuit)}
+.kpi-av{display:flex;align-items:center;gap:14px}
+.barre-action{position:sticky;bottom:16px;margin-top:18px;display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.88);backdrop-filter:blur(10px);border-radius:16px;box-shadow:0 10px 40px rgba(102,98,91,.16);padding:12px 14px 12px 20px;z-index:5}
+.barre-action .info{font-size:13px;color:var(--gris);margin-right:auto}
+.barre-action .info b{color:var(--nuit)}
+.flash{animation:flash .6s}
+@keyframes flash{0%{background:#f2f0ec}100%{background:transparent}}
+.lecture{font-weight:600;color:var(--nuit)}
+{% endblock %}
+{% block contenu %}
+<div class="tete reveal">
+  <div>
+    <div class="surtitre">{{ budget.delegation.nom }}</div>
+    <h1>Mon budget {{ annee }}</h1>
+    <p class="sous">Dernière mise à jour le {{ budget.mis_a_jour|date:"d/m/Y à H:i" }}</p>
+  </div>
+  <div class="etapes">
+    {% for code, nom in etapes %}
+      {% if not forloop.first %}<span class="lien {% if forloop.counter0 <= etape %}fait{% endif %}"></span>{% endif %}
+      <span class="et {% if forloop.counter0 < etape or etape == 2 %}fait{% elif forloop.counter0 == etape %}cours{% endif %}"><span class="rond">{% if forloop.counter0 < etape or etape == 2 %}✓{% else %}{{ forloop.counter }}{% endif %}</span>{{ nom }}</span>
+    {% endfor %}
+  </div>
+</div>
+
+{% if budget.statut == "renvoye" %}
+<div class="alerte rouge reveal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.5"/></svg>
+  <div><b>Budget renvoyé par le RAF.</b> {{ budget.motif_renvoi }}<br><span style="opacity:.8">Corrigez les lignes concernées, puis soumettez à nouveau.</span></div></div>
+{% elif budget.statut == "soumis" %}
+<div class="alerte bleu reveal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+  <div><b>Budget soumis au RAF.</b> La saisie est verrouillée en attendant sa décision.</div></div>
+{% endif %}
+
+<div class="kpis">
+  <div class="carte kpi lift reveal d1"><div class="lib"><i class="i-vert">↗</i>Recettes prévues</div><div class="val" id="k-r" data-compte="{{ budget.total_recettes|nombre }}" data-euros>0 €</div><div class="mini">Réalisé {{ annee|add:"-1" }} : {% for t,s,l,tot,n1 in sections %}{% if s == "R" %}{{ n1|euros }}{% endif %}{% endfor %}</div></div>
+  <div class="carte kpi lift reveal d2"><div class="lib"><i class="i-ambre">↘</i>Dépenses prévues</div><div class="val" id="k-d" data-compte="{{ budget.total_depenses|nombre }}" data-euros>0 €</div><div class="mini">Réalisé {{ annee|add:"-1" }} : {% for t,s,l,tot,n1 in sections %}{% if s == "D" %}{{ n1|euros }}{% endif %}{% endfor %}</div></div>
+  <div class="carte kpi lift reveal d3"><div class="lib"><i class="i-bleu">=</i>Résultat prévisionnel</div><div class="val" id="k-res" data-compte="{{ budget.resultat|nombre }}" data-euros>0 €</div><div class="mini">Recettes – dépenses</div></div>
+  <div class="carte kpi lift reveal d4"><div class="kpi-av">
+    <div class="anneau"><svg width="64" height="64" viewBox="0 0 64 64"><defs><linearGradient id="grad"><stop offset="0" stop-color="#a77966"/><stop offset="1" stop-color="#8b6150"/></linearGradient></defs><circle class="fond" cx="32" cy="32" r="27" fill="none" stroke-width="7"/><circle id="arc" class="arc" cx="32" cy="32" r="27" fill="none" stroke-width="7" stroke-dasharray="169.6" stroke-dashoffset="169.6" data-pct="{{ avancement }}"/></svg><b id="k-pct">{{ avancement }}%</b></div>
+    <div><div class="lib">Avancement</div><div class="mini" id="k-lignes" style="margin-top:6px">lignes complétées</div></div></div></div>
+</div>
+
+<form method="post" id="f">{% csrf_token %}
+<div class="carte reveal" style="padding:8px 20px 14px">
+<table class="tbl">
+  <tr><th style="width:80px">Compte</th><th>Poste</th><th class="n">Réalisé {{ annee|add:"-1" }}</th><th class="n">Prévision {{ annee }}</th><th class="n" style="width:90px">Écart</th><th style="width:34%">Commentaire (justifier les écarts)</th></tr>
+  {% for titre, sens, lignes, total, total_n1 in sections %}
+  <tr class="sec"><td colspan="6">{{ titre }}<span class="tag {% if sens == 'R' %}i-vert{% else %}i-ambre{% endif %}">{{ lignes|length }} postes</span></td></tr>
+  {% for l in lignes %}
+  <tr>
+    <td class="code">{{ l.poste.compte }}</td><td>{{ l.poste.libelle }}</td>
+    <td class="n">{{ l.realise_n1|euros }}</td>
+    <td class="n">{% if budget.modifiable %}<input class="champ{% if l.prevision is None %} vide{% endif %}" type="text" inputmode="decimal" name="prev_{{ l.id }}" value="{{ l.prevision|nombre }}" data-n1="{{ l.realise_n1|nombre }}" data-sens="{{ sens }}" placeholder="à saisir">{% else %}<span class="lecture">{{ l.prevision|euros }}</span>{% endif %}</td>
+    <td class="n"><span class="ecart" data-ecart>{{ l.ecart_pct|pct }}</span></td>
+    <td>{% if budget.modifiable %}<input class="com" type="text" name="com_{{ l.id }}" value="{{ l.commentaire }}" placeholder="Ex. une personne en plus parce que…">{% else %}<span style="font-size:13px">{{ l.commentaire }}</span>{% endif %}</td>
+  </tr>
+  {% endfor %}
+  <tr class="tot"><td colspan="2">Total {{ titre|lower }}</td><td class="n">{{ total_n1|euros }}</td><td class="n" id="t-{{ sens }}">{{ total|euros }}</td><td></td><td></td></tr>
+  {% endfor %}
+</table>
+</div>
+{% if budget.modifiable %}
+<div class="barre-action">
+  <span class="info">Les totaux se mettent à jour pendant la saisie · <b id="b-manque"></b></span>
+  <button class="btn btn-2" name="action" value="enregistrer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>Enregistrer le brouillon</button>
+  <button class="btn btn-1" name="action" value="soumettre"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/></svg>Soumettre au RAF</button>
+</div>
+{% endif %}
+</form>
+
+<div class="carte reveal" style="margin-top:22px">
+  <h3 style="margin:0 0 8px;color:var(--nuit);font-size:15px">Historique</h3>
+  <ul class="journal">{% for j in journal %}<li><span class="pt"></span><span><b>{{ j.action }}</b><br><span class="quand">{{ j.user.get_full_name|default:j.user.username }} · {{ j.date|date:"d/m/Y à H:i" }}</span></span></li>{% empty %}<li>Aucune action.</li>{% endfor %}</ul>
+</div>
+{% endblock %}
+{% block script %}
+<script>
+(function(){
+  const arc = document.getElementById('arc');
+  const setPct = p => { arc.style.strokeDashoffset = 169.6 * (1 - p/100); document.getElementById('k-pct').textContent = p + '%'; };
+  setTimeout(() => setPct(+arc.dataset.pct), 300);
+  document.querySelectorAll('[data-ecart]').forEach(b => { const t = b.textContent.trim(); if (t) b.className = 'ecart ' + (t.startsWith('+') ? 'pos' : t.startsWith('-') ? 'neg' : 'zero'); });
+  const champs = [...document.querySelectorAll('.champ')];
+  if (!champs.length) return;
+  const num = s => { s = (s||'').replace(/[\s\u202f\u00a0€]/g,'').replace(',','.'); return s === '' ? null : parseFloat(s); };
+  const maj = (el) => {
+    let r = 0, d = 0, faits = 0;
+    champs.forEach(c => {
+      const v = num(c.value), n1 = parseFloat(c.dataset.n1), b = c.closest('tr').querySelector('[data-ecart]');
+      c.classList.toggle('vide', v === null);
+      if (v !== null && !isNaN(v)) { faits++; c.dataset.sens === 'R' ? r += v : d += v;
+        const e = n1 ? (v - n1) / n1 * 100 : 0;
+        b.textContent = (e > 0 ? '+' : '') + Math.round(e) + '\u00a0%';
+        b.className = 'ecart ' + (Math.round(e) > 0 ? 'pos' : Math.round(e) < 0 ? 'neg' : 'zero');
+      } else { b.textContent = ''; b.className = 'ecart'; }
+    });
+    document.getElementById('t-R').textContent = euros(r);
+    document.getElementById('t-D').textContent = euros(d);
+    document.getElementById('k-r').textContent = euros(r);
+    document.getElementById('k-d').textContent = euros(d);
+    document.getElementById('k-res').textContent = euros(r - d);
+    setPct(Math.round(100 * faits / champs.length));
+    const m = champs.length - faits;
+    document.getElementById('b-manque').textContent = m ? m + ' ligne(s) encore à saisir' : 'toutes les lignes sont saisies';
+    if (el) { const tr = el.closest('tr'); tr.classList.remove('flash'); void tr.offsetWidth; tr.classList.add('flash'); }
+  };
+  const joli = c => { const v = num(c.value); if (v !== null && !isNaN(v)) c.value = new Intl.NumberFormat('fr-FR',{maximumFractionDigits:2}).format(v); };
+  champs.forEach(c => { joli(c); c.addEventListener('input', () => maj(c)); c.addEventListener('blur', () => joli(c)); });
+  document.querySelectorAll('[data-ecart]').forEach(b => { const t = b.textContent.trim(); if (t) b.className = 'ecart ' + (t.startsWith('+') ? 'pos' : t.startsWith('-') ? 'neg' : 'zero'); });
+  setTimeout(() => maj(), 1400);
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,9 @@
+#!/usr/bin/env python
+"""Maquette « espace budget » : lance les commandes Django (runserver, migrate, seed_demo...)."""
+import os
+import sys
+
+if __name__ == "__main__":
+    os.environ.setdefault("DJANGO_SETTINGS_MODULE", "budget_site.settings")
+    from django.core.management import execute_from_command_line
+    execute_from_command_line(sys.argv)
