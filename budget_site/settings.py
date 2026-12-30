@@ -13,6 +13,8 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = os.environ.get("BUDGET_SECRET_KEY", "maquette-locale-pas-pour-la-production")
 DEBUG = os.environ.get("BUDGET_DEBUG", "1") == "1"
 ALLOWED_HOSTS = os.environ.get("BUDGET_ALLOWED_HOSTS", "127.0.0.1,localhost").split(",")
+# Date de la démonstration (ex. 2026-12-30). Vide = la vraie date. Sans elle, les pages se vident au 1er janvier.
+BUDGET_DATE = os.environ.get("BUDGET_DATE", "")
 
 INSTALLED_APPS = [
     "django.contrib.admin",

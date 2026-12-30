@@ -1,0 +1,192 @@
+{% extends "budget/base.html" %}
+{% load budget_extras %}
+{% block titre %}Prévisionnel {{ ap }}{% endblock %}
+{% block style %}
+.barre-action{position:sticky;bottom:16px;margin-top:18px;display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.9);backdrop-filter:blur(10px);border-radius:16px;box-shadow:0 10px 40px rgba(102,98,91,.16);padding:12px 14px 12px 20px;z-index:5}
+.barre-action .info{font-size:13px;color:var(--gris);margin-right:auto}
+.barre-action .info b{color:var(--nuit)}
+.tableur{padding:0;overflow:hidden}
+.tableur .entete{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--trait)}
+.tableur .entete h3{margin:0;font-size:15px;color:var(--nuit)}
+.aide{font-size:12.5px;color:var(--gris)}
+.ecart{display:inline-block;min-width:54px;text-align:center;font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px}
+{% endblock %}
+{% block contenu %}
+<div class="tete">
+  <div>
+    <div class="surtitre">{{ budget.delegation.nom }}</div>
+    <h1>Prévisionnel {{ ap }}</h1>
+    <p class="sous">Cliquez sur un poste pour le détailler : les lignes s'additionnent dans la colonne de droite.</p>
+  </div>
+  <div style="display:flex;flex-direction:column;align-items:flex-end;gap:12px">
+    <span class="save" id="save"><i></i>Tout est enregistré</span>
+    <div class="etapes">
+      {% for code, nom in etapes %}
+        {% if not forloop.first %}<span class="lien {% if forloop.counter0 <= etape %}fait{% endif %}"></span>{% endif %}
+        <span class="et {% if forloop.counter0 < etape or etape == 2 %}fait{% elif forloop.counter0 == etape %}cours{% endif %}"><span class="rond">{% if forloop.counter0 < etape or etape == 2 %}✓{% else %}{{ forloop.counter }}{% endif %}</span>{{ nom }}</span>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<div class="onglets"><a href="{% url 'realise' %}">Réalisé {{ ar }}</a><a href="{% url 'prevision' %}" class="on">Prévisionnel {{ ap }}</a></div>
+
+{% if budget.statut == "renvoye" %}
+<div class="alerte rouge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.5"/></svg>
+  <div><b>Budget renvoyé par le RAF.</b> {{ budget.motif_renvoi }}<br><span style="opacity:.8">Corrigez les lignes concernées, puis soumettez à nouveau.</span></div></div>
+{% elif budget.statut == "soumis" %}
+<div class="alerte bleu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+  <div><b>Budget soumis au RAF.</b> La saisie est verrouillée en attendant sa décision.</div></div>
+{% endif %}
+
+<div class="kpis">
+  <div class="carte kpi"><div class="lib"><i class="i-vert">↗</i>Recettes prévues</div><div class="val" id="k-R">–</div><div class="mini">Budget {{ ar }} : <span id="kb-R"></span></div></div>
+  <div class="carte kpi"><div class="lib"><i class="i-ambre">↘</i>Dépenses prévues</div><div class="val" id="k-D">–</div><div class="mini">Budget {{ ar }} : <span id="kb-D"></span></div></div>
+  <div class="carte kpi"><div class="lib"><i class="i-bleu">=</i>Résultat prévisionnel</div><div class="val" id="k-res">–</div><div class="mini">Recettes – dépenses</div></div>
+  <div class="carte kpi"><div class="lib"><i class="i-nuit">✓</i>Postes complétés</div><div class="val" id="k-faits">–</div><div class="barre" style="margin-top:10px"><span id="k-barre" style="width:0"></span></div></div>
+</div>
+
+<div class="carte tableur">
+  <div class="entete"><h3>Budget {{ ap }} par poste</h3><span class="aide">▸ cliquer pour dérouler · chaque saisie est enregistrée automatiquement</span></div>
+  <table class="xl" id="xl">
+    <thead><tr><th class="num"></th><th style="width:110px">Compte</th><th>Poste</th><th class="n">Budget {{ ar }}</th><th class="n">Réalisé {{ ar }} à date</th><th class="n" style="width:170px">Prévision {{ ap }}</th><th class="n" style="width:110px">Écart / budget</th></tr></thead>
+    <tbody>
+    {% for titre, sens, lignes in sections %}
+      <tr class="sec"><td class="num"></td><td colspan="6">{{ titre|upper }}</td></tr>
+      {% for l in lignes %}
+      <tr class="poste" data-ligne="{{ l.id }}" data-sens="{{ sens }}" data-budget="{{ l.budget_n|nombre }}">
+        <td class="num">{{ forloop.counter }}</td>
+        <td class="code"><span class="chev">▸</span> {{ l.poste.compte }}</td>
+        <td>{{ l.poste.libelle }}<span class="badge" data-nb>{{ l.details.all|length }}</span></td>
+        <td class="n">{{ l.budget_n|euros }}</td>
+        <td class="n" style="color:var(--gris)">{{ l.realise_n|euros }}</td>
+        <td class="n cle" data-prev>{{ l.prevision|euros }}</td>
+        <td class="n"><span class="ecart" data-ecart></span></td>
+      </tr>
+      {% for d in l.details.all %}
+      <tr class="det cache" data-parent="{{ l.id }}" data-id="{{ d.id }}">
+        <td class="num"></td>
+        <td class="ind" colspan="2"><input class="c" data-champ="libelle" value="{{ d.libelle }}" placeholder="Libellé du détail" {% if not budget.modifiable %}disabled{% endif %}></td>
+        <td colspan="2"></td>
+        <td class="n"><input class="c m" data-champ="montant" inputmode="decimal" value="{{ d.montant|nombre }}" placeholder="0 €" {% if not budget.modifiable %}disabled{% endif %}></td>
+        <td style="text-align:center">{% if budget.modifiable %}<button class="suppr" title="Supprimer ce détail">×</button>{% endif %}</td>
+      </tr>
+      {% endfor %}
+      {% if budget.modifiable %}
+      <tr class="ajout cache" data-parent="{{ l.id }}"><td class="num"></td><td class="ind" colspan="6" style="padding-left:40px"><button class="plus" data-ajout="{{ l.id }}">+ Ajouter une ligne de détail</button></td></tr>
+      {% endif %}
+      <tr class="just cache" data-parent="{{ l.id }}"><td class="num"></td><td class="ind" colspan="6" style="padding-left:40px"><input class="c" data-just="{{ l.id }}" value="{{ l.commentaire }}" placeholder="Justification (pourquoi ce montant ?)" {% if not budget.modifiable %}disabled{% endif %}></td></tr>
+      {% endfor %}
+      <tr class="tot"><td class="num"></td><td colspan="2">Total {{ titre|lower }}</td><td class="n" id="tb-{{ sens }}"></td><td class="n"></td><td class="n cle" id="t-{{ sens }}"></td><td></td></tr>
+    {% endfor %}
+      <tr class="tot"><td class="num"></td><td colspan="2">Résultat (recettes – dépenses)</td><td class="n" id="tb-res"></td><td></td><td class="n cle" id="t-res"></td><td></td></tr>
+    </tbody>
+  </table>
+</div>
+
+<template id="modele-det">
+  <tr class="det" data-parent="" data-id="">
+    <td class="num"></td>
+    <td class="ind" colspan="2"><input class="c" data-champ="libelle" value="" placeholder="Libellé du détail"></td>
+    <td colspan="2"></td>
+    <td class="n"><input class="c m" data-champ="montant" inputmode="decimal" value="" placeholder="0 €"></td>
+    <td style="text-align:center"><button class="suppr" title="Supprimer ce détail">×</button></td>
+  </tr>
+</template>
+
+{% if budget.modifiable %}
+<form method="post" class="barre-action">{% csrf_token %}
+  <span class="info">Pas de bouton Enregistrer : tout est gardé dès la saisie · <b id="b-manque"></b></span>
+  <button class="btn btn-1" name="action" value="soumettre"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/></svg>Soumettre au RAF</button>
+</form>
+{% endif %}
+{% endblock %}
+{% block script %}
+<script>
+(function(){
+  const xl = document.getElementById('xl');
+  const fr2 = new Intl.NumberFormat('fr-FR', {maximumFractionDigits:2});
+  const postes = [...xl.querySelectorAll('tr.poste')];
+  const enfants = id => [...xl.querySelectorAll(`tr[data-parent="${id}"]`)];
+  const URL_D = "{% url 'api_detail' %}";
+
+  /* ---- calculs en direct ---- */
+  function calculer(){
+    const t = {R:0, D:0}, tb = {R:0, D:0}; let faits = 0;
+    postes.forEach(p => {
+      const dets = enfants(p.dataset.ligne).filter(r => r.classList.contains('det'));
+      let somme = null;
+      dets.forEach(r => { const v = nombre(r.querySelector('[data-champ=montant]').value); if (v !== null) somme = (somme || 0) + v; });
+      p.querySelector('[data-nb]').textContent = dets.length;
+      p.querySelector('[data-prev]').textContent = somme === null ? 'à saisir' : euros(somme);
+      p.querySelector('[data-prev]').style.color = somme === null ? '#c8c4c0' : '';
+      const b = parseFloat(p.dataset.budget) || 0, e = p.querySelector('[data-ecart]');
+      tb[p.dataset.sens] += b;
+      if (somme !== null) { faits++; t[p.dataset.sens] += somme;
+        const pc = b ? Math.round((somme - b) / b * 100) : 0;
+        e.textContent = (pc > 0 ? '+' : '') + pc + '\u00a0%';
+        e.className = 'ecart ' + (pc > 0 ? 'pos' : pc < 0 ? 'neg' : 'zero');
+      } else { e.textContent = ''; e.className = 'ecart'; }
+    });
+    ['R','D'].forEach(s => { document.getElementById('t-'+s).textContent = euros(t[s]); document.getElementById('tb-'+s).textContent = euros(tb[s]);
+      document.getElementById('k-'+s).textContent = euros(t[s]); document.getElementById('kb-'+s).textContent = euros(tb[s]); });
+    document.getElementById('t-res').textContent = euros(t.R - t.D);
+    document.getElementById('tb-res').textContent = euros(tb.R - tb.D);
+    document.getElementById('k-res').textContent = euros(t.R - t.D);
+    document.getElementById('k-faits').textContent = faits + ' / ' + postes.length;
+    document.getElementById('k-barre').style.width = Math.round(100 * faits / postes.length) + '%';
+    const m = document.getElementById('b-manque'), reste = postes.length - faits;
+    if (m) m.textContent = reste ? reste + ' poste(s) encore à saisir' : 'tous les postes sont saisis';
+  }
+  const flash = el => { el.classList.remove('flashc'); void el.offsetWidth; el.classList.add('flashc'); };
+
+  /* ---- dérouler / replier (mémorisé) ---- */
+  const CLE = 'ouverts-{{ budget.id }}';
+  const ouverts = new Set(JSON.parse(sessionStorage.getItem(CLE) || '["{{ sections.1.2.0.id }}"]'));
+  const basculer = (p, ouvrir) => {
+    p.classList.toggle('ouvert', ouvrir);
+    enfants(p.dataset.ligne).forEach(r => r.classList.toggle('cache', !ouvrir));
+    ouvrir ? ouverts.add(p.dataset.ligne) : ouverts.delete(p.dataset.ligne);
+    sessionStorage.setItem(CLE, JSON.stringify([...ouverts]));
+  };
+  postes.forEach(p => { if (ouverts.has(p.dataset.ligne)) basculer(p, true);
+    p.addEventListener('click', () => basculer(p, !p.classList.contains('ouvert'))); });
+
+  /* ---- saisie d'un détail : calcul immédiat + enregistrement automatique ---- */
+  function brancher(r){
+    const id = () => r.dataset.id;
+    r.querySelectorAll('input[data-champ]').forEach(inp => {
+      inp.addEventListener('input', () => {
+        const champ = inp.dataset.champ;
+        if (champ === 'montant') { calculer(); flash(xl.querySelector(`tr.poste[data-ligne="${r.dataset.parent}"] [data-prev]`)); }
+        /* une valeur refusée reste entourée en rouge tant qu'elle n'est pas corrigée */
+        differe(champ + id(), () => api(URL_D, {id: id(), [champ]: inp.value})
+          .then(() => { inp.style.boxShadow = ''; }, () => { inp.style.boxShadow = '0 0 0 2px var(--rouge)'; }));
+      });
+      if (inp.dataset.champ === 'montant') {
+        const joli = () => { const v = nombre(inp.value); if (v !== null) inp.value = fr2.format(v); };
+        joli(); inp.addEventListener('blur', joli);
+        inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); r.parentNode.querySelector(`[data-ajout="${r.dataset.parent}"]`)?.click(); } });
+      }
+    });
+    const s = r.querySelector('.suppr');
+    if (s) s.addEventListener('click', () => api(`{% url 'api_detail' %}${id()}/supprimer/`).then(() => { r.remove(); calculer(); }));
+  }
+  xl.querySelectorAll('tr.det').forEach(brancher);
+
+  xl.querySelectorAll('[data-ajout]').forEach(b => b.addEventListener('click', () => {
+    api(URL_D, {ligne: b.dataset.ajout}).then(j => {
+      const r = document.getElementById('modele-det').content.firstElementChild.cloneNode(true);
+      r.dataset.parent = b.dataset.ajout; r.dataset.id = j.id;
+      b.closest('tr').before(r); brancher(r); calculer(); flash(r);
+      r.querySelector('input').focus();
+    });
+  }));
+
+  xl.querySelectorAll('[data-just]').forEach(inp => inp.addEventListener('input', () =>
+    differe('j' + inp.dataset.just, () => api(`{% url 'api_detail' %}`.replace('detail/', 'ligne/') + inp.dataset.just + '/commentaire/', {texte: inp.value}), 700)));
+
+  calculer();
+})();
+</script>
+{% endblock %}

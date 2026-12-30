@@ -1,0 +1,148 @@
+{% extends "budget/base.html" %}
+{% load budget_extras %}
+{% block titre %}{{ budget.delegation.nom }}{% endblock %}
+{% block style %}
+.deux{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;align-items:start}
+.decision{position:sticky;top:24px}
+.decision h3{margin:0 0 4px;font-size:16px;color:var(--nuit)}
+.decision textarea{width:100%;font:inherit;font-size:13px;border:1.5px solid var(--trait);border-radius:12px;padding:10px 12px;resize:vertical;min-height:84px;margin:12px 0}
+.decision textarea:focus{outline:none;border-color:var(--bleu);box-shadow:0 0 0 4px rgba(139,97,80,.13)}
+.decision .btn{width:100%;justify-content:center;margin-bottom:9px}
+.retour{display:inline-flex;align-items:center;gap:6px;color:var(--gris);text-decoration:none;font-size:13px;margin-bottom:10px}
+.retour:hover{color:var(--bleu)}
+.tableur{padding:0;overflow:hidden}
+.tableur .entete{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--trait)}
+.tableur .entete h3{margin:0;font-size:15px;color:var(--nuit)}
+.aide{font-size:12.5px;color:var(--gris)}
+.ecart{display:inline-block;min-width:54px;text-align:center;font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px}
+.xl tr.just td{font-style:italic;color:#49443f}
+.xl tr.det td{font-size:13px}
+.jr{list-style:none;margin:0;padding:0}
+.jr li{padding:8px 0;border-bottom:1px dashed var(--trait);font-size:12.5px}
+.jr li:last-child{border:0}
+.jr .q{color:var(--gris);font-size:11.5px}
+.jr .av{color:var(--rouge);text-decoration:line-through}
+.jr .ap{color:var(--vert);font-weight:600}
+@media (max-width:1100px){.deux{grid-template-columns:1fr}.decision{position:static}}
+{% endblock %}
+{% block contenu %}
+<a class="retour" href="{% url 'raf_liste' %}">← Tous les budgets</a>
+<div class="tete">
+  <div><div class="surtitre">Relecture RAF</div><h1>{{ budget.delegation.nom }}</h1>
+    <p class="sous">Cliquez sur un poste pour voir le détail saisi par la délégation.</p></div>
+  <span class="pill {{ budget.statut }}" style="font-size:13px;padding:6px 14px">Prévisionnel {{ ap }} · {{ budget.get_statut_display }}</span>
+</div>
+{% if budget.motif_renvoi %}<div class="alerte rouge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.5"/></svg><div><b>Motif du dernier renvoi :</b> {{ budget.motif_renvoi }}</div></div>{% endif %}
+
+<div class="onglets"><a href="?vue=realise" class="{% if vue == 'realise' %}on{% endif %}">Réalisé {{ ar }}</a><a href="?vue=prevision" class="{% if vue == 'prevision' %}on{% endif %}">Prévisionnel {{ ap }}</a></div>
+
+<div class="deux">
+<div>
+{% if vue == "prevision" %}
+<div class="carte tableur">
+  <div class="entete"><h3>Prévisionnel {{ ap }} par poste</h3><span class="aide">▸ cliquer pour dérouler le détail</span></div>
+  <table class="xl" id="xl">
+    <thead><tr><th class="num"></th><th style="width:110px">Compte</th><th>Poste</th><th class="n">Budget {{ ar }}</th><th class="n">Réalisé {{ ar }}</th><th class="n">Prévision {{ ap }}</th><th class="n">Écart</th></tr></thead>
+    <tbody>
+    {% for titre, sens, lignes in sections %}
+      <tr class="sec"><td class="num"></td><td colspan="6">{{ titre|upper }}</td></tr>
+      {% for l in lignes %}
+      <tr class="poste" data-ligne="{{ l.id }}">
+        <td class="num">{{ forloop.counter }}</td>
+        <td class="code"><span class="chev">▸</span> {{ l.poste.compte }}</td>
+        <td>{{ l.poste.libelle }}<span class="badge">{{ l.details.all|length }}</span>{% if l.commentaire %} <span title="Justification" style="color:var(--bleu)">✎</span>{% endif %}</td>
+        <td class="n">{{ l.budget_n|euros }}</td>
+        <td class="n" style="color:var(--gris)">{{ l.realise_n|euros }}</td>
+        <td class="n cle">{{ l.prevision|euros }}</td>
+        <td class="n"><span class="ecart" data-ecart>{{ l.ecart_n|pct }}</span></td>
+      </tr>
+      {% for d in l.details.all %}
+      <tr class="det cache" data-parent="{{ l.id }}"><td class="num"></td><td class="ind" colspan="2">{{ d.libelle|default:"(sans libellé)" }}</td><td colspan="2"></td><td class="n">{{ d.montant|euros }}</td><td></td></tr>
+      {% empty %}
+      <tr class="det cache" data-parent="{{ l.id }}"><td class="num"></td><td class="ind" colspan="6">Aucun détail saisi.</td></tr>
+      {% endfor %}
+      {% if l.commentaire %}<tr class="det cache just" data-parent="{{ l.id }}"><td class="num"></td><td class="ind" colspan="6">Justification : {{ l.commentaire }}</td></tr>{% endif %}
+      {% endfor %}
+    {% endfor %}
+      <tr class="tot"><td class="num"></td><td colspan="4">Résultat prévisionnel (recettes – dépenses)</td><td class="n cle">{{ budget.resultat|euros }}</td><td></td></tr>
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="kpis">
+  <div class="carte kpi"><div class="lib"><i class="i-nuit">€</i>Budget dépenses</div><div class="val">{{ k.budget_vote|euros }}</div><div class="mini">voté pour {{ ar }}</div></div>
+  <div class="carte kpi"><div class="lib"><i class="i-ambre">⏳</i>Engagé</div><div class="val">{{ k.engage|euros }}</div><div class="mini">commandé, pas facturé</div></div>
+  <div class="carte kpi"><div class="lib"><i class="i-vert">✓</i>Facturé</div><div class="val">{{ k.facture|euros }}</div><div class="mini">factures reçues</div></div>
+  <div class="carte kpi"><div class="lib"><i class="i-bleu">=</i>Reste</div><div class="val">{{ k.reste|euros }}</div>
+    <div class="jauge" style="margin-top:8px"><div class="barre"><span class="{% if k.pct > 100 %}r{% elif k.pct > 90 %}o{% endif %}" data-largeur="{% if k.pct > 100 %}100{% else %}{{ k.pct }}{% endif %}"></span></div><b>{{ k.pct }} %</b></div></div>
+</div>
+<div class="carte tableur">
+  <div class="entete"><h3>Dépenses {{ ar }}</h3><span class="aide">▸ cliquer pour voir les factures et engagements</span></div>
+  <table class="xl" id="xl">
+    <thead><tr><th class="num"></th><th style="width:110px">Compte</th><th>Poste</th><th class="n">Budget</th><th class="n">Engagé</th><th class="n">Facturé</th><th class="n">Reste</th><th style="width:150px">Consommé</th></tr></thead>
+    <tbody>
+    {% for l in dep %}
+      <tr class="poste" data-ligne="{{ l.id }}">
+        <td class="num">{{ forloop.counter }}</td>
+        <td class="code"><span class="chev">▸</span> {{ l.poste.compte }}</td>
+        <td>{{ l.poste.libelle }}<span class="badge">{{ l.mvts|length }}</span></td>
+        <td class="n">{{ l.budget_vote|euros }}</td>
+        <td class="n" style="color:var(--ambre)">{{ l.engage|euros }}</td>
+        <td class="n">{{ l.facture|euros }}</td>
+        <td class="n cle" style="{% if l.reste < 0 %}color:var(--rouge){% endif %}">{{ l.reste|euros }}</td>
+        <td><div class="jauge"><div class="barre"><span class="{% if l.pct > 100 %}r{% elif l.pct > 90 %}o{% endif %}" data-largeur="{% if l.pct > 100 %}100{% else %}{{ l.pct }}{% endif %}"></span></div><b>{{ l.pct }} %</b></div></td>
+      </tr>
+      {% for m in l.mvts %}
+      <tr class="det cache" data-parent="{{ l.id }}">
+        <td class="num"></td><td class="ind" style="padding-left:30px">{{ m.date|date:"d/m/Y" }}</td>
+        <td>{{ m.libelle }}{% if m.fournisseur %} <span style="color:var(--gris)">· {{ m.fournisseur }}</span>{% endif %}</td>
+        <td></td>
+        <td class="n">{% if m.nature == "E" %}{{ m.montant|euros }}{% endif %}</td>
+        <td class="n">{% if m.nature == "F" %}{{ m.montant|euros }}{% endif %}</td>
+        <td></td><td><span class="nat {{ m.nature }}">{{ m.get_nature_display }}</span></td>
+      </tr>
+      {% empty %}
+      <tr class="det cache" data-parent="{{ l.id }}"><td class="num"></td><td class="ind" colspan="7">Aucune facture ni engagement.</td></tr>
+      {% endfor %}
+    {% endfor %}
+      <tr class="tot"><td class="num"></td><td colspan="2">Total dépenses</td><td class="n">{{ k.budget_vote|euros }}</td><td class="n">{{ k.engage|euros }}</td><td class="n">{{ k.facture|euros }}</td><td class="n cle">{{ k.reste|euros }}</td><td></td></tr>
+    </tbody>
+  </table>
+</div>
+{% endif %}
+</div>
+
+<div class="decision">
+  {% if budget.statut == "soumis" %}
+  <form method="post" class="carte" style="margin-bottom:16px">{% csrf_token %}
+    <h3>Votre décision</h3>
+    <p class="sous" style="font-size:13px">Lisez les détails et justifications, puis approuvez ou renvoyez le prévisionnel {{ ap }}.</p>
+    <textarea name="motif" placeholder="Motif du renvoi (obligatoire si vous renvoyez)"></textarea>
+    <button class="btn btn-ok" name="action" value="approuver"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M20 6L9 17l-5-5"/></svg>Approuver le budget</button>
+    <button class="btn btn-ko" name="action" value="renvoyer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>Renvoyer pour correction</button>
+  </form>
+  {% endif %}
+  <div class="carte">
+    <h3 style="margin:0 0 8px;color:var(--nuit);font-size:15px">Dernières modifications</h3>
+    <ul class="jr">{% for j in journal %}<li><b>{{ j.action }}</b>{% if j.cible %} · {{ j.cible }}{% endif %}
+      {% if j.avant or j.apres %}<br><span class="av">{{ j.avant }}</span> → <span class="ap">{{ j.apres }}</span>{% endif %}
+      <br><span class="q">{{ j.user.get_full_name|default:j.user.username }} · {{ j.date|date:"d/m/Y H:i" }}{% if j.budget %} · {{ j.budget.annee }}{% endif %}</span></li>
+    {% empty %}<li>Aucune action.</li>{% endfor %}</ul>
+    <a href="{% url 'raf_historique' %}" style="font-size:13px;font-weight:600;color:var(--bleu);text-decoration:none">Tout l'historique →</a>
+  </div>
+</div>
+</div>
+{% endblock %}
+{% block script %}
+<script>
+document.querySelectorAll('[data-ecart]').forEach(b => { const t = b.textContent.trim(); if (t) b.className = 'ecart ' + (t.startsWith('+') ? 'pos' : t.startsWith('-') ? 'neg' : 'zero'); });
+(function(){
+  const xl = document.getElementById('xl');
+  xl.querySelectorAll('tr.poste').forEach(p => p.addEventListener('click', () => {
+    const ouvrir = !p.classList.contains('ouvert');
+    p.classList.toggle('ouvert', ouvrir);
+    xl.querySelectorAll(`tr[data-parent="${p.dataset.ligne}"]`).forEach(r => r.classList.toggle('cache', !ouvrir));
+  }));
+})();
+</script>
+{% endblock %}

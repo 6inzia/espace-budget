@@ -26,3 +26,13 @@ python manage.py runserver
 ```
 
 Comptes de démonstration : `delegation_1`, `delegation_2`, `delegation_3`, `raf` (mot de passe `demo2027`).
+
+Tests : `python manage.py test`
+
+## Le code, dossier `budget/`
+
+- `models.py` : les données
+- `calculs.py` : les règles et les calculs
+- `views.py`, `views_delegation.py`, `views_raf.py` : les pages
+- `api.py` : l'enregistrement automatique
+- `tests.py` : les tests

@@ -1,0 +1,63 @@
+{% extends "budget/base.html" %}
+{% load budget_extras %}
+{% block titre %}Mes heures{% endblock %}
+{% block style %}
+.mois{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 12px;margin-bottom:8px}
+.mois a{flex:none;text-decoration:none;padding:8px 14px;border-radius:99px;background:#ffffff;box-shadow:inset 0 0 0 1px var(--trait);font-size:13px;font-weight:600;color:#5e5852;transition:all .2s}
+.mois a:hover{box-shadow:inset 0 0 0 1px var(--bleu);color:var(--bleu)}
+.mois a.on{background:var(--nuit);color:#ffffff;box-shadow:0 6px 16px rgba(99,96,88,.25)}
+.prods{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px}
+.prod .code{font-size:11.5px;font-weight:700;color:var(--bleu);letter-spacing:.5px}
+.prod h3{margin:4px 0 16px;font-size:15px;color:var(--nuit);min-height:40px}
+.pas{display:flex;align-items:center;gap:8px}
+.pas button{width:38px;height:38px;border-radius:11px;border:0;background:var(--ciel);color:var(--bleu);font-size:20px;font-weight:700;cursor:pointer;transition:transform .15s,background .2s}
+.pas button:hover{background:#edeae4}.pas button:active{transform:scale(.9)}
+.pas input{flex:1;min-width:0;text-align:center;font:inherit;font-size:20px;font-weight:700;color:var(--nuit);border:1.5px solid var(--trait);border-radius:11px;padding:6px}
+.pas input:focus{outline:none;border-color:var(--bleu);box-shadow:0 0 0 4px rgba(139,97,80,.13)}
+.pas span{color:var(--gris);font-size:13px}
+.total-h{display:flex;align-items:center;gap:22px}
+.total-h .gros{font-size:38px;font-weight:800;color:var(--nuit);letter-spacing:-1px}
+.pop{animation:pop .35s}
+@keyframes pop{50%{transform:scale(1.12)}}
+{% endblock %}
+{% block contenu %}
+<div class="tete reveal">
+  <div><div class="surtitre">Suivi du temps</div><h1>Mes heures par produit</h1>
+    <p class="sous">Une saisie par mois : le temps passé sur chaque produit.</p></div>
+</div>
+<div class="mois reveal">{% for m in mois_choix %}<a href="?mois={{ m|date:'Y-m' }}" class="{% if m == mois %}on{% endif %}">{{ m|date:"M Y" }}</a>{% endfor %}</div>
+
+<form method="post">{% csrf_token %}
+<input type="hidden" name="mois" value="{{ mois|date:'Y-m' }}">
+<div class="prods">
+  {% for p, h in lignes %}
+  <div class="carte lift prod reveal d{{ forloop.counter|add:0 }}">
+    <div class="code">{{ p.code }}</div><h3>{{ p.libelle }}</h3>
+    <div class="pas"><button type="button" data-pas="-1">−</button><input type="text" inputmode="decimal" name="h_{{ p.id }}" value="{{ h|nombre|default:0 }}"><button type="button" data-pas="1">+</button><span>h</span></div>
+  </div>
+  {% endfor %}
+</div>
+<div class="carte reveal" style="margin-top:20px">
+  <div class="total-h">
+    <div><div class="sous" style="margin:0">Total de {{ mois|date:"F Y" }}</div><div class="gros"><span id="tot">{{ total|nombre }}</span> h</div></div>
+    <div style="flex:1"><div class="barre" style="height:12px"><span id="jauge" style="width:0"></span></div><div class="sous" style="font-size:12px">repère : 151,67 h par mois à temps plein</div></div>
+    <button class="btn btn-1">Enregistrer</button>
+  </div>
+</div>
+</form>
+{% endblock %}
+{% block script %}
+<script>
+(function(){
+  const inputs = [...document.querySelectorAll('.pas input')], tot = document.getElementById('tot'), j = document.getElementById('jauge');
+  const val = i => parseFloat((i.value||'0').replace(',','.')) || 0;
+  const maj = () => { const t = inputs.reduce((s,i) => s + val(i), 0);
+    tot.textContent = (Math.round(t*10)/10).toString().replace('.',','); tot.classList.remove('pop'); void tot.offsetWidth; tot.classList.add('pop');
+    j.style.width = Math.min(100, t/151.67*100) + '%'; };
+  document.querySelectorAll('[data-pas]').forEach(b => b.addEventListener('click', () => {
+    const i = b.parentElement.querySelector('input'); i.value = Math.max(0, val(i) + parseFloat(b.dataset.pas)); maj(); }));
+  inputs.forEach(i => i.addEventListener('input', maj));
+  setTimeout(maj, 400);
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,120 @@
+{% extends "budget/base.html" %}
+{% load budget_extras %}
+{% block titre %}Réalisé {{ ar }}{% endblock %}
+{% block style %}
+.tableur{padding:0;overflow:hidden;margin-bottom:22px}
+.tableur .entete{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--trait)}
+.tableur .entete h3{margin:0;font-size:15px;color:var(--nuit)}
+.aide{font-size:12.5px;color:var(--gris)}
+.xl tr.det td{font-size:13px}
+.xl tr.saisie td{background:#fbfbfa;padding:4px 6px}
+.xl tr.saisie input,.xl tr.saisie select{width:100%;height:30px;border:1px solid #e5e1d9;border-radius:7px;font:inherit;font-size:13px;padding:0 8px;background:#ffffff}
+.xl tr.saisie input:focus,.xl tr.saisie select:focus{outline:none;border-color:#515a3a;box-shadow:0 0 0 3px rgba(81,90,58,.15)}
+.xl tr.saisie .btn{padding:6px 12px;font-size:13px;border-radius:8px}
+.legende{display:flex;gap:18px;font-size:12.5px;color:var(--gris);margin:-6px 0 16px}
+.legende b{color:var(--nuit)}
+{% endblock %}
+{% block contenu %}
+<div class="tete">
+  <div>
+    <div class="surtitre">{{ budget.delegation.nom }}</div>
+    <h1>Réalisé {{ ar }}</h1>
+    <p class="sous">Budget voté, engagé et facturé, poste par poste. Cliquez sur un poste pour voir ou ajouter ses factures.</p>
+  </div>
+  <a class="btn btn-2" href="{% url 'factures' %}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 2h9l5 5v15l-3-2-3 2-3-2-3 2-2-2z"/><path d="M9 9h6M9 13h6"/></svg>Toutes les factures</a>
+</div>
+
+<div class="onglets"><a href="{% url 'realise' %}" class="on">Réalisé {{ ar }}</a><a href="{% url 'prevision' %}">Prévisionnel {{ ar|add:1 }}</a></div>
+
+<div class="kpis">
+  <div class="carte kpi"><div class="lib"><i class="i-nuit">€</i>Budget dépenses</div><div class="val">{{ k.budget_vote|euros }}</div><div class="mini">voté pour {{ ar }}</div></div>
+  <div class="carte kpi"><div class="lib"><i class="i-ambre">⏳</i>Engagé</div><div class="val">{{ k.engage|euros }}</div><div class="mini">commandé, pas encore facturé</div></div>
+  <div class="carte kpi"><div class="lib"><i class="i-vert">✓</i>Facturé</div><div class="val">{{ k.facture|euros }}</div><div class="mini">factures reçues</div></div>
+  <div class="carte kpi"><div class="lib"><i class="i-bleu">=</i>Reste disponible</div><div class="val" style="{% if k.reste < 0 %}color:var(--rouge){% endif %}">{{ k.reste|euros }}</div>
+    <div class="jauge" style="margin-top:8px"><div class="barre"><span class="{% if k.pct > 100 %}r{% elif k.pct > 90 %}o{% endif %}" data-largeur="{% if k.pct > 100 %}100{% else %}{{ k.pct }}{% endif %}"></span></div><b>{{ k.pct }} %</b></div></div>
+</div>
+<div class="legende"><span><b>Reste</b> = Budget – Engagé – Facturé</span><span>Une commande passe d'<b>Engagé</b> à <b>Facturé</b> quand la facture arrive.</span></div>
+
+<div class="carte tableur">
+  <div class="entete"><h3>Dépenses {{ ar }}</h3><span class="aide">▸ cliquer pour dérouler · une facture ajoutée se déduit tout de suite</span></div>
+  <table class="xl" id="xl">
+    <thead><tr><th class="num"></th><th style="width:110px">Compte</th><th>Poste</th><th class="n">Budget</th><th class="n">Engagé</th><th class="n">Facturé</th><th class="n">Reste</th><th style="width:170px">Consommé</th></tr></thead>
+    <tbody>
+    {% for l in dep %}
+      <tr class="poste" data-ligne="{{ l.id }}">
+        <td class="num">{{ forloop.counter }}</td>
+        <td class="code"><span class="chev">▸</span> {{ l.poste.compte }}</td>
+        <td>{{ l.poste.libelle }}<span class="badge">{{ l.mvts|length }}</span></td>
+        <td class="n">{{ l.budget_vote|euros }}</td>
+        <td class="n" style="color:var(--ambre)">{{ l.engage|euros }}</td>
+        <td class="n">{{ l.facture|euros }}</td>
+        <td class="n cle" style="{% if l.reste < 0 %}color:var(--rouge){% endif %}">{{ l.reste|euros }}</td>
+        <td><div class="jauge"><div class="barre"><span class="{% if l.pct > 100 %}r{% elif l.pct > 90 %}o{% endif %}" data-largeur="{% if l.pct > 100 %}100{% else %}{{ l.pct }}{% endif %}"></span></div><b>{{ l.pct }} %</b></div></td>
+      </tr>
+      {% for m in l.mvts %}
+      <tr class="det cache" data-parent="{{ l.id }}">
+        <td class="num"></td><td class="ind" style="padding-left:30px">{{ m.date|date:"d/m/Y" }}</td>
+        <td>{{ m.libelle }}{% if m.fournisseur %} <span style="color:var(--gris)">· {{ m.fournisseur }}</span>{% endif %}</td>
+        <td></td>
+        <td class="n">{% if m.nature == "E" %}{{ m.montant|euros }}{% endif %}</td>
+        <td class="n">{% if m.nature == "F" %}{{ m.montant|euros }}{% endif %}</td>
+        <td></td>
+        <td><span class="nat {{ m.nature }}">{{ m.get_nature_display }}</span></td>
+      </tr>
+      {% endfor %}
+      <tr class="det saisie cache" data-parent="{{ l.id }}" data-form="{{ l.id }}">
+        <td class="num">+</td>
+        <td><input type="date" name="date" value="{{ aujourdhui|date:'Y-m-d' }}"></td>
+        <td><div style="display:flex;gap:6px"><input name="libelle" placeholder="Libellé (ex. 300 € de cahiers)"><input name="fournisseur" placeholder="Fournisseur"></div></td>
+        <td><select name="nature"><option value="F">Facturé</option><option value="E">Engagé</option></select></td>
+        <td colspan="2"><input name="montant" inputmode="decimal" placeholder="Montant €" style="text-align:right"></td>
+        <td colspan="2"><button class="btn btn-1" data-ajouter="{{ l.id }}">Ajouter</button></td>
+      </tr>
+    {% endfor %}
+      <tr class="tot"><td class="num"></td><td colspan="2">Total dépenses</td><td class="n">{{ k.budget_vote|euros }}</td><td class="n">{{ k.engage|euros }}</td><td class="n">{{ k.facture|euros }}</td><td class="n cle">{{ k.reste|euros }}</td><td></td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="carte tableur">
+  <div class="entete"><h3>Recettes {{ ar }}</h3><span class="aide">facturé à date : {{ kr.pct }} % du budget</span></div>
+  <table class="xl">
+    <thead><tr><th class="num"></th><th style="width:110px">Compte</th><th>Poste</th><th class="n">Budget</th><th class="n">Facturé</th><th class="n">Reste à facturer</th><th style="width:170px">Avancement</th></tr></thead>
+    <tbody>
+    {% for l in rec %}
+      <tr><td class="num">{{ forloop.counter }}</td><td class="code" style="color:var(--gris);font-size:12.5px">{{ l.poste.compte }}</td><td>{{ l.poste.libelle }}</td>
+        <td class="n">{{ l.budget_vote|euros }}</td><td class="n">{{ l.facture|euros }}</td><td class="n cle">{{ l.reste|euros }}</td>
+        <td><div class="jauge"><div class="barre"><span data-largeur="{% if l.pct > 100 %}100{% else %}{{ l.pct }}{% endif %}"></span></div><b>{{ l.pct }} %</b></div></td></tr>
+    {% endfor %}
+      <tr class="tot"><td class="num"></td><td colspan="2">Total recettes</td><td class="n">{{ kr.budget_vote|euros }}</td><td class="n">{{ kr.facture|euros }}</td><td class="n cle"></td><td></td></tr>
+    </tbody>
+  </table>
+</div>
+{% endblock %}
+{% block script %}
+<script>
+(function(){
+  const xl = document.getElementById('xl');
+  const CLE = 'ouverts-reel-{{ budget.id }}';
+  const ouverts = new Set(JSON.parse(sessionStorage.getItem(CLE) || '[]'));
+  const basculer = (p, ouvrir) => {
+    p.classList.toggle('ouvert', ouvrir);
+    xl.querySelectorAll(`tr[data-parent="${p.dataset.ligne}"]`).forEach(r => r.classList.toggle('cache', !ouvrir));
+    ouvrir ? ouverts.add(p.dataset.ligne) : ouverts.delete(p.dataset.ligne);
+    sessionStorage.setItem(CLE, JSON.stringify([...ouverts]));
+  };
+  xl.querySelectorAll('tr.poste').forEach(p => { if (ouverts.has(p.dataset.ligne)) basculer(p, true);
+    p.addEventListener('click', () => basculer(p, !p.classList.contains('ouvert'))); });
+
+  xl.querySelectorAll('[data-ajouter]').forEach(b => {
+    const r = b.closest('tr'), envoyer = () => {
+      const v = n => r.querySelector(`[name=${n}]`).value;
+      api("{% url 'api_mouvement' %}", {ligne: b.dataset.ajouter, date: v('date'), libelle: v('libelle'),
+        fournisseur: v('fournisseur'), nature: v('nature'), montant: v("montant")}).then(() => location.reload()).catch(e => alert(e.message));
+    };
+    b.addEventListener('click', envoyer);
+    r.querySelectorAll('input').forEach(i => i.addEventListener('keydown', e => { if (e.key === 'Enter') envoyer(); }));
+  });
+})();
+</script>
+{% endblock %}

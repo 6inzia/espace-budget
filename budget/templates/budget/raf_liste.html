@@ -1,0 +1,56 @@
+{% extends "budget/base.html" %}
+{% load budget_extras %}
+{% block titre %}Budgets des délégations{% endblock %}
+{% block style %}
+.grille-d{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px}
+.deleg{position:relative;overflow:hidden;text-decoration:none;display:block}
+.deleg::before{content:"";position:absolute;left:0;top:0;right:0;height:4px;background:var(--c,#ded8ce)}
+.deleg.soumis{--c:var(--ambre)} .deleg.approuve{--c:var(--vert)} .deleg.renvoye{--c:var(--rouge)} .deleg.brouillon{--c:#aca6a0}
+.deleg h3{margin:0;font-size:16px;color:var(--nuit)}
+.deleg .haut{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:16px}
+.chiffres{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:14px 0}
+.chiffres div{background:#fbfaf8;border-radius:11px;padding:9px 10px}
+.chiffres small{display:block;font-size:11px;color:var(--gris)}
+.chiffres b{font-size:14px;color:var(--nuit);font-variant-numeric:tabular-nums}
+.av{display:flex;justify-content:space-between;font-size:12px;color:var(--gris);margin-bottom:6px}
+.ouvrir{display:flex;align-items:center;justify-content:space-between;margin-top:16px;padding-top:12px;border-top:1px solid #f6f5f2;font-weight:600;color:var(--bleu);font-size:13px}
+.ouvrir svg{transition:transform .25s}
+.deleg:hover .ouvrir svg{transform:translateX(5px)}
+.statuts{display:flex;gap:10px;flex-wrap:wrap}
+.actions{display:flex;gap:10px}
+{% endblock %}
+{% block contenu %}
+<div class="tete reveal">
+  <div><div class="surtitre">Responsable administratif et financier</div><h1>Budgets {{ annee }} des délégations</h1>
+    <p class="sous">Relisez chaque budget, puis approuvez-le ou renvoyez-le avec un motif.</p></div>
+  <div class="actions">
+    <a class="btn btn-2" href="{% url 'raf_export' %}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>Export CSV</a>
+    <a class="btn btn-1" href="{% url 'raf_consolidation' %}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-6M22 20H2"/></svg>Consolidation</a>
+  </div>
+</div>
+
+<div class="kpis">
+  <div class="carte kpi lift reveal d1"><div class="lib"><i class="i-nuit">#</i>Délégations</div><div class="val" data-compte="{{ budgets|length }}">0</div><div class="mini">{{ compte.approuve }} approuvée(s)</div></div>
+  <div class="carte kpi lift reveal d2"><div class="lib"><i class="i-ambre">!</i>À valider</div><div class="val" data-compte="{{ compte.soumis }}">0</div><div class="mini">{{ compte.renvoye }} renvoyée(s), {{ compte.brouillon }} en saisie</div></div>
+  <div class="carte kpi lift reveal d3"><div class="lib"><i class="i-vert">↗</i>Recettes consolidées</div><div class="val" data-compte="{{ total_recettes|nombre }}" data-euros>0 €</div><div class="mini">Toutes délégations</div></div>
+  <div class="carte kpi lift reveal d4"><div class="lib"><i class="i-bleu">↘</i>Dépenses consolidées</div><div class="val" data-compte="{{ total_depenses|nombre }}" data-euros>0 €</div><div class="mini">Toutes délégations</div></div>
+</div>
+
+<div class="grille-d">
+  {% for b in budgets %}
+  <a class="carte lift deleg {{ b.statut }} reveal d{{ forloop.counter }}" href="{% url 'raf_detail' b.pk %}">
+    <div class="haut"><div><h3>{{ b.delegation.nom }}</h3><span class="sous" style="font-size:12px">Mis à jour le {{ b.mis_a_jour|date:"d/m à H:i" }}</span></div><span class="pill {{ b.statut }}">{{ b.get_statut_display }}</span></div>
+    <div class="av"><span>Saisie</span><b>{{ b.avancement }} %</b></div>
+    <div class="barre"><span data-largeur="{{ b.avancement }}"></span></div>
+    <div class="chiffres">
+      <div><small>Recettes</small><b>{{ b.total_recettes|euros }}</b></div>
+      <div><small>Dépenses</small><b>{{ b.total_depenses|euros }}</b></div>
+      <div><small>Résultat</small><b>{{ b.resultat|euros }}</b></div>
+    </div>
+    <div class="av" style="margin-top:4px"><span>Réalisé {{ annee_real }} : engagé + facturé</span><b>{{ b.k.pct }} %</b></div>
+    <div class="barre"><span class="{% if b.k.pct > 100 %}r{% elif b.k.pct > 90 %}o{% endif %}" data-largeur="{% if b.k.pct > 100 %}100{% else %}{{ b.k.pct }}{% endif %}"></span></div>
+    <div class="ouvrir">{% if b.statut == "soumis" %}Relire et décider{% else %}Ouvrir le budget{% endif %}<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div>
+  </a>
+  {% endfor %}
+</div>
+{% endblock %}
