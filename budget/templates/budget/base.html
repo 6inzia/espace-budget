@@ -264,6 +264,82 @@ main:has(>.retour){padding-top:0}main:has(>.retour) .tete{margin-top:0;padding-t
 .ouverture.moment div{animation-duration:1.1s;animation-delay:1.1s}
 @media(prefers-reduced-motion:reduce){.tete::before,.tete::after,.kpi::before,.kpi::after{display:none}}
 @media(max-width:900px){.tete,.tete.reveal{flex-direction:column;align-items:flex-start;position:relative;top:0}}
+/* ---------- téléphone (écran de moins de 900 px) : menu en bas, une colonne, les tableaux deviennent des fiches ---------- */
+@media(max-width:900px){
+ body{-webkit-text-size-adjust:100%}
+ input:not([type=radio]):not([type=hidden]),select,textarea{font-size:16px!important}       /* sinon l'iPhone zoome quand on écrit */
+ /* le menu : le nom en haut, les pages en bas, sous le pouce */
+ .app{display:block}
+ .side{position:static;height:auto;flex-direction:row;align-items:center;justify-content:space-between;padding:10px 16px}
+ .side .logo{margin:0;font-size:22px}.demo,.nav-titre,.nav .pastille,.side-bas .qui{display:none}
+ .side-bas{margin:0;border:0;padding:0}.side-bas button{width:40px;height:40px}
+ .nav{position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;background:#f0efeb;border-top:1px solid #ddd8cf;padding:6px 4px 8px}
+ .nav a{flex:1 1 0;min-width:0;flex-direction:column;justify-content:flex-start;gap:4px;margin:0;padding:7px 1px 5px;border-radius:12px;font-size:10px;line-height:1.15;letter-spacing:-.02em;text-align:center}
+ .nav a svg{width:21px;height:21px}.nav a:hover{transform:none}
+ .nav a.actif,.nav:has(.pastille) a.actif{background:#a87b6a;color:#fff}
+ .nav .nb{position:absolute;top:2px;left:54%;margin:0;padding:0 6px;font-size:10px;line-height:16px}
+ /* la page */
+ main{padding:0 16px}main .pied{margin:44px -16px 0;padding-bottom:78px}main .pied .geant{font-size:min(21vw,120px)}
+ .tete,.tete.reveal,main:has(>.retour) .tete{min-height:0;margin:0 -16px 20px;padding:20px 16px 22px;gap:16px}
+ main:has(>.retour) .tete{padding-top:10px}.retour,.retour:hover{margin:0 -16px;padding:16px 16px 0}
+ .tete h1{font-size:34px;overflow-wrap:break-word}.tete .sous{font-size:14.5px}.tete>div{width:100%;align-items:flex-start!important}
+ .tete .recherche{width:100%}.actions .btn{padding:11px 15px;font-size:13px}
+ .carte{padding:16px}.toasts{left:12px;right:12px;top:12px}
+ .kpis{grid-template-columns:1fr 1fr!important;gap:10px}.kpis .kpi:last-child:nth-child(odd){grid-column:1/-1}
+ .kpi .lib{align-items:flex-start;line-height:1.25}.kpi .lib i{width:24px;height:24px;flex:none}.kpi .val{font-size:21px}
+ .kpi .jauge{min-width:0}
+ .grille-d,.cote,.deux{grid-template-columns:minmax(0,1fr)}.deleg .chiffres{gap:6px}.deleg .chiffres div{padding:8px 7px}.deleg .chiffres b{font-size:13px;letter-spacing:-.03em;white-space:nowrap}
+ .etapes{width:100%;align-items:flex-start}.et{flex-direction:column;gap:6px;font-size:11.5px;text-align:center;flex:none}.lien{min-width:8px;margin:13px 4px 0}
+ .alerte{padding:13px}.alerte p{margin:0}
+ .onglets{flex-wrap:nowrap;overflow-x:auto;width:100%;margin-right:0;scrollbar-width:none}.onglets a{flex:none;white-space:nowrap}
+ .outils form,.outils .saisie,.outils select.saisie{width:100%}
+ .f .g{grid-template-columns:1fr}.f .fin{flex-direction:column}.fin .btn{justify-content:center}.f .fin .btn{width:100%}
+ .mail summary{align-items:flex-start;flex-direction:column;gap:4px}
+ .graphe .rang{grid-template-columns:1fr auto;gap:6px 12px}.graphe .piste{grid-column:1/-1;grid-row:2}main .legende{flex-wrap:wrap;gap:6px 16px}
+ .total-h{flex-direction:column;align-items:stretch;gap:14px}.total-h .btn{justify-content:center}.prod h3{min-height:0}
+ .ajout{grid-template-columns:1fr 1fr}.ajout>div:nth-child(n+4){grid-column:1/-1}.ajout>div:first-child{grid-column:1/-1}.ajout .btn{width:100%;justify-content:center}
+ .barre-action{bottom:78px;gap:12px;padding:10px 10px 10px 16px}.barre-action .info{font-size:0}.barre-action .info b{font-size:12.5px}.barre-action .btn{white-space:nowrap;padding:12px 16px;font-size:13px}
+ .decision{top:0}
+ /* les tableaux : chaque ligne est une fiche ; le titre de la colonne vient de data-l (posé par animations.js) */
+ .tableau{padding:0;box-shadow:none;background:none;overflow:visible}
+ .carte.tableur{padding:0;overflow:hidden!important}.tableur .entete{flex-direction:column;align-items:flex-start;gap:4px;padding:14px 16px}
+ .tbl,.tbl tbody,.xl,.xl tbody{display:block}.tbl thead,.xl thead,.xl .num{display:none}
+ .xl tr{display:flex;flex-wrap:wrap;align-items:center;gap:6px 0;padding:14px 16px;border-top:1px solid var(--trait)}
+ .xl td,.xl tr.det td{display:block;flex:0 0 50%;width:auto!important;height:auto;border:0;padding:0;background:none!important;text-align:left}
+ .xl tr:not(.det) td.n{text-align:left}.xl td:empty{display:none!important}.xl .num,.xl tr.poste .num{display:none}
+ .xl td[data-l]::before{content:attr(data-l);display:block;font-size:11.5px;font-weight:500;font-style:normal;color:var(--gris);text-align:left}
+ .xl tr.poste td{white-space:normal}.xl tr.poste td.code{flex:0 0 96px;font-size:14px}.xl tr.poste td.code+td{flex:1 1 calc(100% - 100px);font-weight:700;font-size:15px;color:var(--nuit)}
+ .xl tr.poste td:has(.jauge){flex-basis:100%;margin-top:2px}.xl td:is(.code,.code+td)::before,.xl tr:is(.det,.ajout,.just,.sec) td::before,.xl tr.tot td[colspan]::before{display:none}
+ .xl tr.poste.ouvert{background:#f8f7f5}
+ .xl tr.sec{background:#67645e;padding:10px 16px}.xl tr.sec td{flex-basis:100%;height:auto}
+ .xl tr.tot{background:#f7f6f4}.xl tr.tot td[colspan]{flex-basis:100%}
+ .xl tr:is(.det,.ajout,.just){background:#fbfaf8;padding:8px 10px 8px 18px;border-top-style:dashed}
+ .xl tr.det td.ind,.xl tr:is(.ajout,.just) td.ind{padding:0!important}
+ .xl tr.det td{flex:0 0 auto}.xl tr.det td:is(.ind,.ind+td:not(.n)){flex:1 1 0;min-width:0;overflow-wrap:anywhere}.xl tr.det td.n{margin-left:10px;text-align:right;font-weight:600}.xl tr.det td.n:has(input){flex:0 0 92px}
+ .xl tr:is(.ajout,.just) td.ind{flex-basis:100%}.xl tr.det:has(.nat) td.ind.ind.ind{flex:0 0 100%;font-size:12px}.xl tr.det:has(.nat) td.ind.ind+td{flex:1 1 55%}.xl tr.det:has(.nat) td:last-child{margin-left:10px}
+ .xl input.c{height:40px;border-bottom:1px solid var(--trait)}.xl .suppr{width:38px;height:38px;color:var(--gris)}
+ .xl tr.det.saisie{gap:8px}.xl tr.det.saisie td:not(.num){flex:1 1 100%}.xl tr.det.saisie td>div{flex-direction:column}.xl tr.det.saisie :is(input,select){height:42px}.xl tr.det.saisie .btn{width:100%;justify-content:center;padding:11px}
+ .xl tr.lien{height:auto;min-width:0;margin:0;overflow:visible;background:none}.xl tr.lien td:nth-child(2){flex-basis:100%;font-size:16px}.xl tr.lien td:nth-child(2)::before{display:none}.xl td:has(.jauge){flex-basis:100%}
+ /* factures, derniers mouvements, historique : le plus important en premier */
+ .xl td[data-l="Libellé"],.xl td[data-l="Action"]{order:-3;flex:1 1 60%;font-weight:700;font-size:15px!important;color:var(--nuit)}
+ .xl td[data-l="Montant"]{order:-2;flex:0 0 auto;margin-left:12px;font-size:15px!important}
+ .xl td[data-l="Année"]{order:-2;flex:0 0 auto}
+ .xl :is(td[data-l="Libellé"],td[data-l="Action"],td[data-l="Montant"],td[data-l="Année"],td[data-l="Type"],td[data-l="Nature"])::before{display:none}
+ .xl td[data-l="Sur"],tr:has(.act) td[data-l="Poste"]{order:-1;flex-basis:100%!important}
+ .xl td:is([data-l="Avant"],[data-l="Après"]){overflow-wrap:anywhere;padding-right:10px}
+ .mini-btn{padding:9px 14px}
+ /* CRM : la liste des demandes */
+ .tbl tbody tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 12px;align-items:center;padding:16px;margin-bottom:12px;border-radius:16px;box-shadow:inset 0 0 0 1px var(--trait)}
+ .tbl tbody tr.retard{box-shadow:inset 0 0 0 1px var(--trait),inset 5px 0 0 var(--rouge)}.tbl tr.retard td:first-child{box-shadow:none}
+ .tbl td{border:0;padding:0;background:none!important}.tbl td[data-l="Contact"]{order:1}.tbl .nom{font-size:16px}
+ .tbl td[data-l="Statut"]{order:2;text-align:right}.tbl td:is([data-l="Délégation"],[data-l="Agence"]){order:3}.tbl td[data-l="Reçue le"]{order:4;text-align:right}
+ .tbl td[data-l="Délai avant appel"]{order:5;grid-column:1/-1}.tbl td[data-l="Prise en charge par"]{order:6;font-size:13px}
+ .tbl td[data-l="Prise en charge par"]::before{content:"Prise en charge par";display:block;font-size:12px;color:var(--gris)}.tbl td.n{order:7}
+ .tbl td.vide{grid-column:1/-1;padding:20px!important}
+ /* la connexion */
+ .cx{display:flex;flex-direction:column}.cx-g{padding:26px 22px 30px}.cx-g h2{font-size:38px;margin:34px 0 12px}.cx-g p{margin:0;font-size:15px}.puces{display:none!important}
+ .cx-d{flex:1;align-items:start;padding:38px 22px 44px}.form{max-width:none}.ouverture div{font-size:17px}
+}
 </style>
 <script>
 /* Les portes des cartes ne jouent qu'une fois par page et par visite. */
@@ -359,6 +435,11 @@ try { const k = 'vu:' + location.pathname; if (sessionStorage.getItem(k)) docume
 <script>
 (function(){
   const calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // chaque case connaît le titre de sa colonne : sur téléphone, le tableau devient une suite de fiches (telephone.css)
+  document.querySelectorAll('.xl, .tbl').forEach(t => {
+    const titres = [...t.querySelectorAll('thead th')].map(h => h.textContent.trim());
+    t.querySelectorAll('tbody tr').forEach(l => { let n = 0; [...l.cells].forEach(c => { if (titres[n]) c.dataset.l = titres[n]; n += c.colSpan; }); });
+  });
   // les lignes arrivent l'une après l'autre, quand elles entrent dans l'écran (pour changer la vitesse : animations.css, partie 5)
   if (!calme) {
     const oeil = new IntersectionObserver(es => es.filter(e => e.isIntersecting).forEach((e, i) => {
